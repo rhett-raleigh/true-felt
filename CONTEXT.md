@@ -16,8 +16,16 @@ Glossary of canonical terms. Definitions only — no implementation detail.
   Settlement.
 - **Settlement**: the end-of-round accounting that returns money from escrow per hand
   (loss returns nothing, push returns the stake, wins return stake plus winnings).
-- **Charm**: a passive per-run modifier bought in the Shop. Commons preserve real
-  blackjack math; rarer charms bend the rules. A run holds at most 5.
+- **Charm**: a passive modifier bought in the Shop and held for the rest of the run.
+  A run holds at most 5. Charms persist across Tables; they are lost only at Death.
+  **Commons never alter the rules of play** — they act only on Settlement, the Shop,
+  or the Hint Tier, so the Book stays correct while they are held. Rule-bending
+  begins at uncommon: a charm that changes what is legal, or what a hand pays, is
+  uncommon or rarer by definition.
+- **Charm State**: the bookkeeping a charm needs to enforce its own limits (whether a
+  once-only effect has been spent, what a counter has reached). Each charm's state is
+  scoped either to the **run** (spent once, never recharges) or to the **table**
+  (recharges when the next table begins). The charm declares which.
 - **Shop**: the between-tables screen where bankroll buys charms.
 - **Hint Tier**: how much coaching a table gives — `full` (hints with explanations),
   `mistake-flag` (deviations from book flagged after the fact), `review-only`

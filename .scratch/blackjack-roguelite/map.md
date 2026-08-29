@@ -29,19 +29,20 @@ way. Executing the phases themselves is beyond this map.
 ## Decisions so far
 
 <!-- one line per closed ticket: [title](issues/NN-slug.md): gist -->
-- [Pixel-art asset pack](issues/03-pixel-asset-pack.md): ship Jfred "Pixel Cards" (CC0, 50×75 cards on a 13×5 grid, 54×79 pitch / 2px margin) as the deck; code-draw chips and the 16 charm icons (no CC0 pack fits; Kenney packs are vector, kept as fallback) — geometry + citations in research/asset-pack.md.
+- [Charm catalog specs](issues/01-charm-catalog.md): all 17 charms specified (the spec's "16" miscounted its own list) with effect, seams, state scope and price — and **zero engine changes needed**, every effect lands on a run-layer seam. Forced three revisions: `stateScope: "run" | "table"` on `CharmDef` (per-table reset would have recharged Phoenix Feather every table), two new hooks `onTableComplete` + `modifyShopOffer`, and a standing ban on any seam touching the deal/shoe/hole card. Five-Card Charlie cut for needing a mid-round terminal condition (parked in [future-charm-ideas.md](future-charm-ideas.md)); **Ace in the Hole** replaces it. Commons never alter the rules of play; charms are deliberately EV-positive with difficulty pushed onto table targets.
+- [Pixel-art asset pack](issues/03-pixel-asset-pack.md): ship Jfred "Pixel Cards" (CC0, 50×75 cards on a 13×5 grid, 54×79 pitch / 2px margin) as the deck; code-draw chips and the charm icons (17 of them, per ticket 01) (no CC0 pack fits; Kenney packs are vector, kept as fallback) — geometry + citations in research/asset-pack.md.
 
 ## Not yet specified
 
-- **Art-direction mock** — screen layout, palette tokens, pixel chrome around the
-  chosen pack. Can't be pinned until [Pixel-art asset pack](issues/03-pixel-asset-pack.md)
-  picks the pack; likely graduates into a prototype ticket (one mocked table screen).
 - **Animation & sound pass** — which moments animate (deal, flip, payout, death),
   what sound set, settings toggle UX. Phase 7 territory; waits on the core screen
   decisions before it can be phrased sharply.
 - **Second balance iteration** — after the simulation prototype reports, a tuning
   round over table targets and charm prices; its parameters (target run-win rate,
   acceptable T1 death rate) can't be framed until the first sim numbers exist.
+  [Charm catalog specs](issues/01-charm-catalog.md) sharpened what this round tunes:
+  charm numbers are held fixed and deliberately broken, so the tuning happens on the
+  table ladder and death floor.
 
 ## Out of scope
 

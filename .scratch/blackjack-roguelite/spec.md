@@ -24,7 +24,7 @@ The user wants to revamp it into a **blackjack roguelite trainer** with cute Bal
 - **Insurance: removed from v1** (delete from types; a future rare charm can reintroduce it). Surrender kept, correctly gated (first decision, unsplit 2-card hand, settles only that hand).
 - **Seeded RNG**: mulberry32 + string-hash seeding (~25 lines, zero-dep). `RngState` is a plain number threaded through `RunState` → deterministic runs, serializable saves, test fixtures.
 - **State: Context + `useReducer`**, no new deps. Every transition is already a pure `(RunState, action) => RunState` function; reducer keeps logic out of callbacks (the source of the old bug).
-- **Charm hooks**: engine stays charm-unaware. Effects are pure functions at fixed seams: `modifyRules` (rules-in per hand), `modifySettlement`/`afterSettlement` (payout-out), `modifyShopPrice`, `modifyHintTier`. Registry folds held charms in acquisition order; stateful charms use a `charmState` slice reset per table.
+- **Charm hooks**: engine stays charm-unaware. Effects are pure functions at **seven** fixed seams: `modifyRules` (rules-in per hand), `modifySettlement`/`afterSettlement` (payout-out), `modifyShopPrice`, `modifyShopOffer` (rerolls + rarity weights), `modifyHintTier`, `onTableComplete`. Registry folds held charms in acquisition order. **No seam ever touches the deal, the shoe, or the hole card** — that would make the engine charm-aware and break seeded determinism. Stateful charms declare `stateScope: "run" | "table"`; the table-advance reset clears only the table-scoped entries. *(Amended by [Charm catalog specs](issues/01-charm-catalog.md) — `modifyShopOffer`, `onTableComplete`, and `stateScope` are all forced revisions it surfaced.)*
 - **Run resume: v1, at hand boundaries only** — `RunState` is JSON-safe; persist after each settlement/shop action. Mid-hand refresh returns to pre-deal state (accepted scumming loophole, noted).
 
 ## Module layout
@@ -61,7 +61,9 @@ interface RunState { seed; rngState; status: "at-table"|"shop"|"dead"|"victory";
 
 // charms
 interface CharmDef { id; name; rarity: "common"|"uncommon"|"rare"|"legendary"; description; spriteRef; basePrice;
-  effects: { modifyRules?; modifySettlement?; afterSettlement?; modifyShopPrice?; modifyHintTier? }; }
+  stateScope?: "run" | "table";
+  effects: { modifyRules?; modifySettlement?; afterSettlement?; modifyShopPrice?;
+             modifyShopOffer?; modifyHintTier?; onTableComplete? }; }
 ```
 
 Engine fixes folded into the rewrite: rules always explicit (no silent DEFAULT_RULES fallback — fixes S17 override bug), split aces one card + no resplit, `isBlackjack` excludes post-split 21s, per-hand results, persistent shoe with penetration (default 0.75) reshuffled between hands, dealer skips drawing when all hands bust/surrendered.
@@ -69,7 +71,7 @@ Engine fixes folded into the rewrite: rules always explicit (no silent DEFAULT_R
 ## Content (v1)
 
 - **Tables**: 8 static `TableConfig`s. Start bankroll $200; e.g. T1 min $5 / target $300 / full hints → T3 min $25 / mistake-flag → T8 min $200 / target $5000 / review-only. All S17 in v1 (strategy chart is S17; H17 deferred).
-- **Charms**: 16 starter set — 8 common (Lucky Penny, Piggy Bank, Coupon Book, Beginner's Charm, Worn Horseshoe, Tip Jar, Cushion, Chip Polish), 5 uncommon (Double Agent, Split Decision, White Flag, Study Notes, Rabbit's Foot), 3 rare rule-benders (Golden Ace 2:1 BJ, Five-Card Charlie, Second Wind), 1 legendary (Phoenix Feather — once-per-run death save).
+- **Charms**: **17** starter set (the "16" here was a miscount of this list) — 8 common (Lucky Penny, Piggy Bank, Coupon Book, Beginner's Charm, Worn Horseshoe, Tip Jar, Cushion, Chip Polish), 5 uncommon (Double Agent, Split Decision, White Flag, Study Notes, Rabbit's Foot), 3 rare rule-benders (Golden Ace 2:1 BJ, **Ace in the Hole**, Second Wind), 1 legendary (Phoenix Feather — once-per-run death save). **Five-Card Charlie is cut from v1** — it needs a mid-round terminal condition in the engine, so it is parked in [future-charm-ideas.md](future-charm-ideas.md); Ace in the Hole replaces it. Full effects, seams, state scopes, and prices: [Charm catalog specs](issues/01-charm-catalog.md). Commons never alter the rules of play, so the Book stays correct while they are held.
 - **Shop**: 3 slots, rarity-weighted (~60/28/10/2), excludes held charms, prices scale ~1.5×/table, paid reroll.
 - **Strategy additions**: thin `getOptimalAction(hand, dealerUp, availableActions)` wrapper that downgrades illegal recommendations (double→hit/stand line, etc.) so accuracy tracking is fair; add late-surrender lines (16 v 9/10/A, 15 v 10).
 
@@ -89,7 +91,7 @@ Add `vitest` devDep only (node env, no jsdom in v1); `vitest.config.ts` with `@/
 
 ## Risks / notes
 
-- **Variance vs. −0.5% EV**: untuned, most runs die to math. Phase 7 simulation is the mitigation; treat targets/prices as tunable data.
+- **Variance vs. −0.5% EV**: untuned, most runs die to math. Phase 7 simulation is the mitigation; treat targets/prices as tunable data. **Balance posture set by [Charm catalog specs](issues/01-charm-catalog.md): charms are deliberately EV-positive and difficulty lives in the table targets and death floor, not in the charm math** — eight targets are a smaller tuning space than seventeen percentages, and a charm the player cannot feel is not worth one of five slots.
 - Rule-bending charms subtly shift true optimal play; the trainer still teaches book basic strategy — document "optimal = book."
 - H17 tables deferred until the chart supports them (would flag correct plays as mistakes).
 - Asset license must be verified on the pack page at download time; sprite config makes the pack swappable.
