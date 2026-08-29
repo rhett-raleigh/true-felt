@@ -50,15 +50,19 @@ way. Executing the phases themselves is beyond this map.
 - **Animation & sound pass** — which moments animate (deal, flip, payout, death),
   what sound set, settings toggle UX. Phase 7 territory; waits on the core screen
   decisions before it can be phrased sharply.
-- **Second balance iteration** — after the simulation prototype reports, a tuning
-  round over table targets and charm prices; its parameters can't be framed until the
-  first sim numbers exist. Both prior tickets have now sharpened it to a single dial:
-  [Charm catalog specs](issues/01-charm-catalog.md) fixed the charm numbers as
-  deliberately broken, and [Table ladder & run economy](issues/02-table-ladder-economy.md)
-  showed the driftless rate is exactly `start ÷ final target` — so the tuning round
-  moves **the final target** (and the ramp of survival ratios behind it), not seventeen
-  charm percentages. Its open parameter is how much of the gap between the 4.5% floor
-  and the 20–30% intent charm drift actually closes.
+- **Second balance iteration** — a tuning round after the first sim numbers.
+  [Survivability simulation](issues/04-survivability-simulation.md) has now **measured**
+  the first pass (write-up: [sim/FINDINGS.md](sim/FINDINGS.md)) and moved this patch
+  rather than clearing it: the ticket is still open on the tuning call itself, which is
+  the human's. What the measurement changed — charm drift does not merely close the gap
+  between the 4.5% floor and the 20–30% intent, it overshoots so hard that the survival
+  ramp **inverts** (0.77 → 0.97 across the ladder, 66% of deaths on T1–T3); and the
+  final target is **not** the dial, because `start ÷ final target` holds only while the
+  walk is driftless, which is true only on Table 1 before the first Shop. Quadrupling the
+  late gaps moved the win rate by 1%. The dials that do work are Table 1's conditions,
+  the Shop's purchase floor, and the late tables' **minimum bet** (the death floor). The
+  open parameter is now which of the three intent numbers gives, since they are not
+  simultaneously satisfiable on the authored ladder.
 
 ## Out of scope
 
