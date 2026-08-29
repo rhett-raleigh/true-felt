@@ -5,12 +5,24 @@ Glossary of canonical terms. Definitions only — no implementation detail.
 - **Run**: one attempt at the game, from fixed starting bankroll to Death or Victory.
   Nothing of monetary value survives a run.
 - **Table**: one of 8 escalating stages in a run, defined by minimum/maximum bet, a
-  bankroll target, and a hint tier. Reaching the target completes the table.
+  bankroll target, a hint tier, and a completion bonus. The target is a **gain** over
+  the bankroll the table was entered with, not an absolute figure — so arriving rich
+  makes a table easier and spending at the Shop makes it harder. Reaching the target
+  completes the table.
 - **Bankroll**: the run's money. It is both hit points and currency — losing hands
   drains it, the Shop spends it. Distinct from any persistent balance (there is none).
 - **Death**: run over — the bankroll can no longer cover the current table's minimum
-  bet. Held charms are lost.
+  bet. Held charms are lost. Death is checked immediately after Settlement, and is
+  only ever caused by losing a hand: the Shop refuses any purchase that would leave the
+  bankroll below the next table's minimum, so shopping can never kill a run.
 - **Victory**: clearing table 8.
+- **Unit**: the current Table's minimum bet, and the denomination the whole run economy
+  is quoted in. Bets are whole units, one to five; the maximum bet is five units.
+  Table targets, completion bonuses, and bet-scaled charm payouts are all counted in
+  units, so their value tracks the ladder without being restated per table.
+- **Completion Bonus**: the money a Table pays for reaching its target, awarded before
+  the Shop opens. Sized so it covers part — not all — of a charm, so buying one still
+  costs real progress up the ladder.
 - **Escrow**: the portion of bankroll committed to the hand in play (initial stake,
   doubles, splits). Money moves bankroll → escrow at commitment and returns only via
   Settlement.

@@ -31,6 +31,19 @@ way. Executing the phases themselves is beyond this map.
 <!-- one line per closed ticket: [title](issues/NN-slug.md): gist -->
 - [Charm catalog specs](issues/01-charm-catalog.md): all 17 charms specified (the spec's "16" miscounted its own list) with effect, seams, state scope and price — and **zero engine changes needed**, every effect lands on a run-layer seam. Forced three revisions: `stateScope: "run" | "table"` on `CharmDef` (per-table reset would have recharged Phoenix Feather every table), two new hooks `onTableComplete` + `modifyShopOffer`, and a standing ban on any seam touching the deal/shoe/hole card. Five-Card Charlie cut for needing a mid-round terminal condition (parked in [future-charm-ideas.md](future-charm-ideas.md)); **Ace in the Hole** replaces it. Commons never alter the rules of play; charms are deliberately EV-positive with difficulty pushed onto table targets.
 - [Pixel-art asset pack](issues/03-pixel-asset-pack.md): ship Jfred "Pixel Cards" (CC0, 50×75 cards on a 13×5 grid, 54×79 pitch / 2px margin) as the deck; code-draw chips and the charm icons (17 of them, per ticket 01) (no CC0 pack fits; Kenney packs are vector, kept as fallback) — geometry + citations in research/asset-pack.md.
+- [Table ladder & run economy](issues/02-table-ladder-economy.md): the full 8-row ladder
+  ($5/$250 Sawdust Joint → $200/$4,450 Whale Room), betting rules, death check and run
+  bookends. Surfaced **the identity that governs the whole design**: because the bankroll
+  carries and the death floor is small, a run is *one* gambler's-ruin walk, so driftless
+  run win rate = **start ÷ final target**, invariant to bet size — intermediate tables are
+  pacing, not difficulty. Forced four revisions: targets are authored as a **fixed gain in
+  units**, not an absolute (`TableConfig.targetBankroll` changes shape); a **5u table
+  completion bonus** is new; the economy is denominated in **units** (1u = table minimum,
+  bets 1–5u, max = 5u); and T1's target drops $300 → $250 because $300 is a 33% first-table
+  death rate. Bonus sized at 5u — half a common — *on purpose*: buying a charm must still
+  cost real progress. ~132 hands/run vs the 24 ticket 01 rejected. Driftless floor 4.5%;
+  charm drift and bonuses must carry it to the stated intent (clear T4 ≥60%, win run
+  20–30%, T1 death ≤20%).
 
 ## Not yet specified
 
@@ -38,11 +51,14 @@ way. Executing the phases themselves is beyond this map.
   what sound set, settings toggle UX. Phase 7 territory; waits on the core screen
   decisions before it can be phrased sharply.
 - **Second balance iteration** — after the simulation prototype reports, a tuning
-  round over table targets and charm prices; its parameters (target run-win rate,
-  acceptable T1 death rate) can't be framed until the first sim numbers exist.
-  [Charm catalog specs](issues/01-charm-catalog.md) sharpened what this round tunes:
-  charm numbers are held fixed and deliberately broken, so the tuning happens on the
-  table ladder and death floor.
+  round over table targets and charm prices; its parameters can't be framed until the
+  first sim numbers exist. Both prior tickets have now sharpened it to a single dial:
+  [Charm catalog specs](issues/01-charm-catalog.md) fixed the charm numbers as
+  deliberately broken, and [Table ladder & run economy](issues/02-table-ladder-economy.md)
+  showed the driftless rate is exactly `start ÷ final target` — so the tuning round
+  moves **the final target** (and the ramp of survival ratios behind it), not seventeen
+  charm percentages. Its open parameter is how much of the gap between the 4.5% floor
+  and the 20–30% intent charm drift actually closes.
 
 ## Out of scope
 

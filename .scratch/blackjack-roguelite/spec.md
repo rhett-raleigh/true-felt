@@ -55,7 +55,10 @@ settleRound(round, rules): Settlement  // per-hand outcomes preserved; honors bl
 
 // run
 type HintTier = "full" | "mistake-flag" | "review-only";
-interface TableConfig { index; name; minBet; maxBet; targetBankroll; hintTier; rules; hasShopAfter; }
+interface TableConfig { index; name; minBet; maxBet; targetGainUnits; completionBonusUnits; hintTier; rules; hasShopAfter; }
+// targetGainUnits: a GAIN over the table's entry bankroll, in units (1 unit = minBet) --
+// not an absolute bankroll figure. Amended by issues/02-table-ladder-economy.md:
+// an absolute target lets a lucky run snowball, a ratio rubber-bands it away.
 interface RunState { seed; rngState; status: "at-table"|"shop"|"dead"|"victory"; tableIndex; bankroll;
   charms: CharmId[] /* max 5 */; charmState; shoe; round: RoundState|null; lastHand; handHistory; shop; stats; }
 
@@ -70,7 +73,8 @@ Engine fixes folded into the rewrite: rules always explicit (no silent DEFAULT_R
 
 ## Content (v1)
 
-- **Tables**: 8 static `TableConfig`s. Start bankroll $200; e.g. T1 min $5 / target $300 / full hints → T3 min $25 / mistake-flag → T8 min $200 / target $5000 / review-only. All S17 in v1 (strategy chart is S17; H17 deferred).
+- **Tables**: 8 static `TableConfig`s, all S17 in v1 (strategy chart is S17; H17 deferred). Start bankroll $200; the ladder runs **Sawdust Joint (min $5 / target $250 / `full`)** through **Whale Room (min $200 / target $4,450 / `review-only`)**. Full 8-row table, betting rules, death check and run bookends: [Table ladder & run economy](issues/02-table-ladder-economy.md). *(Amends this file: T1's target is $250 not $300 — $300 is a 33% first-table death rate; the final target is $4,450 not $5,000; and each table pays a **completion bonus of 5× its minimum** before the Shop opens, which is new.)*
+- **Units**: the run economy is denominated in **units**, where 1 unit = the current table's minimum bet. Bets are whole units, 1–5; `maxBet` is always `5 × minBet` and additionally bankroll-capped. Rebet carries the unit count, not the dollar amount. Bet-scaled charm payouts (Piggy Bank 20u, Study Notes 40u) read directly in units.
 - **Charms**: **17** starter set (the "16" here was a miscount of this list) — 8 common (Lucky Penny, Piggy Bank, Coupon Book, Beginner's Charm, Worn Horseshoe, Tip Jar, Cushion, Chip Polish), 5 uncommon (Double Agent, Split Decision, White Flag, Study Notes, Rabbit's Foot), 3 rare rule-benders (Golden Ace 2:1 BJ, **Ace in the Hole**, Second Wind), 1 legendary (Phoenix Feather — once-per-run death save). **Five-Card Charlie is cut from v1** — it needs a mid-round terminal condition in the engine, so it is parked in [future-charm-ideas.md](future-charm-ideas.md); Ace in the Hole replaces it. Full effects, seams, state scopes, and prices: [Charm catalog specs](issues/01-charm-catalog.md). Commons never alter the rules of play, so the Book stays correct while they are held.
 - **Shop**: 3 slots, rarity-weighted (~60/28/10/2), excludes held charms, prices scale ~1.5×/table, paid reroll.
 - **Strategy additions**: thin `getOptimalAction(hand, dealerUp, availableActions)` wrapper that downgrades illegal recommendations (double→hit/stand line, etc.) so accuracy tracking is fair; add late-surrender lines (16 v 9/10/A, 15 v 10).
@@ -91,7 +95,7 @@ Add `vitest` devDep only (node env, no jsdom in v1); `vitest.config.ts` with `@/
 
 ## Risks / notes
 
-- **Variance vs. −0.5% EV**: untuned, most runs die to math. Phase 7 simulation is the mitigation; treat targets/prices as tunable data. **Balance posture set by [Charm catalog specs](issues/01-charm-catalog.md): charms are deliberately EV-positive and difficulty lives in the table targets and death floor, not in the charm math** — eight targets are a smaller tuning space than seventeen percentages, and a charm the player cannot feel is not worth one of five slots.
+- **Variance vs. −0.5% EV**: untuned, most runs die to math. Phase 7 simulation is the mitigation; treat targets/prices as tunable data. **[Table ladder & run economy](issues/02-table-ladder-economy.md) reduced this risk to one number**: because the bankroll carries across tables and the death floor is small beside it, a run is a single gambler's-ruin walk, so the driftless run win rate is exactly `start ÷ final target` and is *invariant to bet size*. $200 → $4,450 sets a 4.5% floor; completion bonuses and charm drift are the only things that lift it. The tuning dial is the final target — the intermediate rows are pacing, not difficulty. **Balance posture set by [Charm catalog specs](issues/01-charm-catalog.md): charms are deliberately EV-positive and difficulty lives in the table targets and death floor, not in the charm math** — eight targets are a smaller tuning space than seventeen percentages, and a charm the player cannot feel is not worth one of five slots.
 - Rule-bending charms subtly shift true optimal play; the trainer still teaches book basic strategy — document "optimal = book."
 - H17 tables deferred until the chart supports them (would flag correct plays as mistakes).
 - Asset license must be verified on the pack page at download time; sprite config makes the pack swappable.

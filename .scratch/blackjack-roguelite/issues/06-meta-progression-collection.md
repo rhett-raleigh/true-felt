@@ -22,3 +22,18 @@ The collection album is the long-term goal but its rules are unspecified. Decide
 
 Resolution: album rules + profile-stats schema + post-victory and seed decisions,
 appended here and folded into the spec.
+
+## Note from [Table ladder & run economy](02-table-ladder-economy.md) (resolved)
+
+That ticket settled the run bookends: **no Shop before Table 1, and no starting charm** —
+the player arrives naked, which is why Table 1 is the gentlest rung (80% survival) and
+"earn your first charm" is the opening beat.
+
+A **starting charm** was considered and parked rather than rejected outright. The math no
+longer needs it, but it remains a live lever for this ticket if it turns out the album is
+slow to fill or Table 1 plays inert — granting one random common (or a choice of two) at
+run start would give a run its identity from hand 1 and put a charm in the album every
+run regardless of how early the player dies. That interacts directly with this ticket's
+**album unlock trigger**: if charms are recorded when merely *seen*, a starting charm adds
+little; if recorded only when *bought* or *held at death*, it guarantees one entry a run
+and materially changes how completable the album feels.
