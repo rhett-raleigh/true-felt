@@ -1,36 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# True Felt
 
-## Getting Started
+Learn blackjack by the book. Three parts, on the web and as a native iOS app:
 
-First, run the development server:
+- **Learn**: short lessons on the rules, plus the full basic strategy chart.
+- **Practice**: one hand at a time. Pick a move and see if it's the right one.
+- **Play**: full rounds against the dealer with free chips and optional hints.
+
+Chips aren't real money and there's nothing to buy or upgrade. Progress is saved on the device; there's no backend.
+
+## Table rules
+
+6 decks, dealer stands on all 17s, blackjack pays 3 to 2, double after split, up to four hands, split Aces get one card each, late surrender, no insurance.
+
+## Web
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
+npm test
+npm run typecheck
+npm run lint
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## iOS
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen). The Xcode project is generated, so make project changes in `ios/project.yml`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+cd ios
+xcodegen generate
+open TrueFelt.xcodeproj
+```
 
-## Learn More
+To run it on your own iPhone, pick your team under Signing & Capabilities, or set `DEVELOPMENT_TEAM` in `project.yml` so it survives regenerating.
 
-To learn more about Next.js, take a look at the following resources:
+## How the two apps stay the same
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `shared/strategy.json` (chart and explanations) and `shared/lessons.json` are read by both apps.
+- The rules engine exists twice: `app/lib/gameEngine.ts` and `ios/TrueFelt/Core/Round.swift`. After changing rules or strategy, run `npm run fixtures`, then the iOS tests. They replay what the web engine did and fail on any difference.
+- `npm run icons` generates every web and iOS icon from `public/favicon.svg`.

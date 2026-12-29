@@ -1,136 +1,79 @@
 "use client";
 
-import { useState } from "react";
-import {
-  formatChips,
-  isValidBet,
-  getMaxBet,
-  getMinBet,
-} from "@/app/lib/currency";
+import { formatChips } from "@/app/lib/labels";
+import { addChips, MAX_BET, MIN_BET, REFILL_AMOUNT } from "@/app/lib/storage";
+
+const CHIPS = [10, 25, 100, 500];
 
 interface BettingControlsProps {
   balance: number;
-  currentBet: number;
+  bet: number;
   onBetChange: (bet: number) => void;
-  onConfirm: (bet: number) => void;
-  disabled?: boolean;
+  onDeal: () => void;
 }
-
-const BET_AMOUNTS = [10, 25, 50, 100, 250, 500, 1000];
 
 export default function BettingControls({
   balance,
-  currentBet,
+  bet,
   onBetChange,
-  onConfirm,
-  disabled = false,
+  onDeal,
 }: BettingControlsProps) {
-  const [customBet, setCustomBet] = useState("");
-
-  const maxBet = getMaxBet(balance);
-  const minBet = getMinBet(balance);
-  const canBet = isValidBet(currentBet, balance) && !disabled;
-
-  const handleCustomBet = (value: string) => {
-    const num = parseInt(value) || 0;
-    setCustomBet(value);
-    if (num >= minBet && num <= maxBet) {
-      onBetChange(num);
-    }
-  };
-
-  const handleQuickBet = (amount: number) => {
-    const bet = Math.min(amount, maxBet);
-    onBetChange(bet);
-    setCustomBet("");
-  };
-
-  return (
-    <div className="flex flex-col gap-4 p-4 bg-gray-50 dark:bg-gray-900 rounded-lg">
-      <div className="text-center">
-        <div className="text-sm text-gray-600 dark:text-gray-400 mb-1">
-          Place Your Bet
-        </div>
-        <div className="text-2xl font-bold text-gray-900 dark:text-white">
-          {formatChips(currentBet)}
-        </div>
-        <div className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-          Balance: {formatChips(balance)}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
-        {BET_AMOUNTS.map((amount) => {
-          const isDisabled = amount > maxBet || disabled;
-          const isSelected = currentBet === amount && amount <= maxBet;
-          return (
-            <button
-              key={amount}
-              onClick={() => handleQuickBet(amount)}
-              disabled={isDisabled}
-              className={`
-                px-3 py-2 rounded-lg font-semibold text-sm
-                transition-colors min-h-[44px]
-                ${
-                  isSelected
-                    ? "bg-blue-600 text-white"
-                    : isDisabled
-                    ? "bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed"
-                    : "bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700"
-                }
-              `}
-            >
-              {formatChips(amount)}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="flex gap-2">
-        <input
-          type="number"
-          value={customBet}
-          onChange={(e) => handleCustomBet(e.target.value)}
-          placeholder={`Min: ${minBet}, Max: ${maxBet}`}
-          min={minBet}
-          max={maxBet}
-          disabled={disabled}
-          className="
-            flex-1 px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600
-            bg-white dark:bg-gray-800 text-gray-900 dark:text-white
-            focus:outline-none focus:ring-2 focus:ring-blue-500
-            disabled:bg-gray-100 dark:disabled:bg-gray-700 disabled:cursor-not-allowed
-            min-h-[44px]
-          "
-        />
+  if (balance < MIN_BET) {
+    return (
+      <div className="flex flex-col gap-3">
+        <p>
+          You&apos;re out of chips. It happens to good players too. Take{" "}
+          {formatChips(REFILL_AMOUNT)} more and keep going.
+        </p>
         <button
-          onClick={() => handleQuickBet(maxBet)}
-          disabled={disabled || maxBet === 0}
-          className="
-            px-4 py-2 rounded-lg font-semibold
-            bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white
-            hover:bg-gray-300 dark:hover:bg-gray-600
-            disabled:opacity-50 disabled:cursor-not-allowed
-            transition-colors min-h-[44px]
-          "
+          type="button"
+          onClick={() => addChips(REFILL_AMOUNT)}
+          className="min-h-13 rounded-lg bg-brand text-lg font-semibold text-on-brand"
         >
-          Max
+          Get {formatChips(REFILL_AMOUNT)} free chips
         </button>
       </div>
+    );
+  }
 
+  const maxBet = Math.min(MAX_BET, balance);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between">
+        <p className="font-display text-2xl font-semibold lining-nums tabular-nums">
+          Bet {formatChips(bet)}
+        </p>
+        <button
+          type="button"
+          disabled={bet === 0}
+          onClick={() => onBetChange(0)}
+          className="px-3 text-muted disabled:opacity-35"
+        >
+          Clear
+        </button>
+      </div>
+      <div className="flex justify-between gap-2">
+        {CHIPS.map((chip) => (
+          <button
+            key={chip}
+            type="button"
+            disabled={bet + chip > maxBet}
+            onClick={() => onBetChange(bet + chip)}
+            aria-label={`Add ${chip} to your bet`}
+            className="size-15 rounded-full border-4 border-dashed border-white bg-chip font-display text-xl font-bold text-[#14211a] shadow ring-2 ring-chip enabled:active:scale-95 disabled:opacity-35"
+          >
+            {chip}
+          </button>
+        ))}
+      </div>
       <button
-        onClick={() => onConfirm(currentBet)}
-        disabled={!canBet}
-        className="
-          w-full py-3 rounded-lg font-bold text-lg
-          bg-green-600 text-white
-          hover:bg-green-700 active:bg-green-800
-          disabled:bg-gray-300 dark:disabled:bg-gray-700
-          disabled:text-gray-500 disabled:cursor-not-allowed
-          transition-colors min-h-[48px]
-        "
+        type="button"
+        disabled={bet < MIN_BET || bet > maxBet}
+        onClick={onDeal}
+        className="min-h-13 rounded-lg bg-brand text-lg font-semibold text-on-brand disabled:opacity-35"
       >
-        Deal Cards
+        Deal
       </button>
     </div>
   );

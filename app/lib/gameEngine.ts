@@ -1,477 +1,242 @@
 import type {
   Card,
-  Hand,
-  GameState,
-  GameRules,
   GameAction,
+  HandOutcome,
+  HandValue,
+  PlayerHand,
+  Rank,
+  Round,
+  Suit,
 } from "@/app/types/game";
 
-// Default game rules
-export const DEFAULT_RULES: GameRules = {
-  numDecks: 6,
-  dealerStandsOnSoft17: true,
-  doubleAfterSplit: true,
-  maxSplits: 4,
-  blackjackPayout: 1.5, // 3:2
-  insuranceAvailable: true,
-  surrenderAvailable: true,
-};
+// Table rules: 6 decks, dealer stands on all 17s, double after split,
+// late surrender, blackjack pays 3:2, split Aces get one card each.
+// ios/TrueFelt/Core/Round.swift implements the same rules; run
+// `npm run fixtures` after changing them so the iOS tests check parity.
+export const NUM_DECKS = 6;
+export const MAX_HANDS = 4;
 
-// Create a standard 52-card deck
-function createDeck(): Card[] {
-  const suits: Card["suit"][] = ["hearts", "diamonds", "clubs", "spades"];
-  const ranks: Card["rank"][] = [
-    "A",
-    "2",
-    "3",
-    "4",
-    "5",
-    "6",
-    "7",
-    "8",
-    "9",
-    "10",
-    "J",
-    "Q",
-    "K",
-  ];
-  const deck: Card[] = [];
+const SUITS: Suit[] = ["hearts", "diamonds", "clubs", "spades"];
+const RANKS: Rank[] = [
+  "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K",
+];
 
-  for (const suit of suits) {
-    for (const rank of ranks) {
-      const value =
-        rank === "A"
-          ? 11
-          : rank === "J" || rank === "Q" || rank === "K"
-          ? 10
-          : parseInt(rank);
-      deck.push({ suit, rank, value });
-    }
-  }
-
-  return deck;
-}
-
-// Create a shoe (multiple decks)
-export function createShoe(numDecks: number): Card[] {
+export function createShoe(numDecks: number = NUM_DECKS): Card[] {
   const shoe: Card[] = [];
-  for (let i = 0; i < numDecks; i++) {
-    shoe.push(...createDeck());
+  for (let deck = 0; deck < numDecks; deck++) {
+    for (const suit of SUITS) {
+      for (const rank of RANKS) {
+        shoe.push({ suit, rank });
+      }
+    }
   }
-  return shuffleDeck(shoe);
-}
 
-// Fisher-Yates shuffle
-function shuffleDeck(deck: Card[]): Card[] {
-  const shuffled = [...deck];
-  for (let i = shuffled.length - 1; i > 0; i--) {
+  // Fisher-Yates shuffle
+  for (let i = shoe.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    [shoe[i], shoe[j]] = [shoe[j], shoe[i]];
   }
-  return shuffled;
+  return shoe;
 }
 
-// Calculate hand value
-export function evaluateHand(cards: Card[]): Hand {
-  let total = 0;
-  let softTotal = 0;
-  let aceCount = 0;
-
-  // First pass: count all non-aces
-  for (const card of cards) {
-    if (card.rank === "A") {
-      aceCount++;
-    } else {
-      total += card.value;
-      softTotal += card.value;
-    }
-  }
-
-  // Add aces
-  for (let i = 0; i < aceCount; i++) {
-    if (total + 11 <= 21) {
-      total += 11;
-      softTotal += 1;
-    } else {
-      total += 1;
-      softTotal += 1;
-    }
-  }
-
-  const isSoft = aceCount > 0 && total !== softTotal && total <= 21;
-  const isBlackjack = cards.length === 2 && total === 21;
-  const isBust = total > 21;
-
-  // Check if can split (first two cards same rank)
-  const canSplit = cards.length === 2 && cards[0].rank === cards[1].rank;
-
-  // Can double if exactly 2 cards
-  const canDouble = cards.length === 2;
-
-  return {
-    cards: [...cards],
-    total,
-    softTotal,
-    isSoft,
-    isBlackjack,
-    isBust,
-    canSplit,
-    canDouble,
-  };
+// Ace = 11, face cards = 10
+export function cardValue(rank: Rank): number {
+  if (rank === "A") return 11;
+  if (rank === "J" || rank === "Q" || rank === "K") return 10;
+  return parseInt(rank, 10);
 }
 
-// Deal a card from the deck
-export function dealCard(
-  deck: Card[],
-  deckIndex: number
-): { card: Card; newIndex: number } {
-  if (deckIndex >= deck.length) {
-    // Reshuffle if needed
-    const newDeck = shuffleDeck(deck);
-    return { card: newDeck[0], newIndex: 1 };
-  }
-  return { card: deck[deckIndex], newIndex: deckIndex + 1 };
-}
-
-// Initialize a new game
-export function initializeGame(
-  bet: number,
-  rules: GameRules = DEFAULT_RULES
-): GameState {
-  // Validate bet is a number
-  if (typeof bet !== "number" || isNaN(bet) || bet <= 0) {
-    console.error("Invalid bet amount:", bet);
-    throw new Error(
-      `Invalid bet amount: ${bet}. Bet must be a positive number.`
-    );
-  }
-
-  const deck = createShoe(rules.numDecks);
-  let deckIndex = 0;
-
-  // Deal initial cards
-  const { card: playerCard1, newIndex: idx1 } = dealCard(deck, deckIndex);
-  deckIndex = idx1;
-  const { card: dealerCard1, newIndex: idx2 } = dealCard(deck, deckIndex);
-  deckIndex = idx2;
-  const { card: playerCard2, newIndex: idx3 } = dealCard(deck, deckIndex);
-  deckIndex = idx3;
-  const { card: dealerCard2, newIndex: idx4 } = dealCard(deck, deckIndex);
-  deckIndex = idx4;
-
-  const playerHand = evaluateHand([playerCard1, playerCard2]);
-  const dealerHand = evaluateHand([dealerCard1, dealerCard2]);
-
-  // Create initial game state
-  let gameState: GameState = {
-    phase: "player-turn",
-    playerHands: [playerHand],
-    activeHandIndex: 0,
-    dealerHand,
-    dealerUpCard: dealerCard1,
-    currentBet: bet,
-    handBets: [bet], // Track bet per hand
-    totalBet: bet,
-    result: null,
-    winnings: 0,
-    deck,
-    deckIndex,
-  };
-
-  // Check for immediate blackjack - if so, calculate results immediately
-  if (playerHand.isBlackjack || dealerHand.isBlackjack) {
-    // Reveal dealer's down card for blackjack scenarios
-    gameState.dealerHand = evaluateHand([dealerCard1, dealerCard2]);
-    gameState = calculateResults(gameState);
-  }
-
-  return gameState;
-}
-
-// Hit action
-export function hit(gameState: GameState): GameState {
-  if (gameState.phase !== "player-turn") {
-    return gameState;
-  }
-
-  const { card, newIndex } = dealCard(gameState.deck, gameState.deckIndex);
-  const currentHand = gameState.playerHands[gameState.activeHandIndex];
-  const newHand = evaluateHand([...currentHand.cards, card]);
-
-  const newPlayerHands = [...gameState.playerHands];
-  newPlayerHands[gameState.activeHandIndex] = newHand;
-
-  // Check if bust
-  if (newHand.isBust) {
-    // Move to next hand or dealer turn
-    if (gameState.activeHandIndex < newPlayerHands.length - 1) {
-      return {
-        ...gameState,
-        playerHands: newPlayerHands,
-        activeHandIndex: gameState.activeHandIndex + 1,
-        deckIndex: newIndex,
-      };
-    } else {
-      // All hands done, dealer plays
-      return playDealer({
-        ...gameState,
-        playerHands: newPlayerHands,
-        deckIndex: newIndex,
-      });
-    }
-  }
-
-  return {
-    ...gameState,
-    playerHands: newPlayerHands,
-    deckIndex: newIndex,
-  };
-}
-
-// Stand action
-export function stand(gameState: GameState): GameState {
-  if (gameState.phase !== "player-turn") {
-    return gameState;
-  }
-
-  // Move to next hand or dealer turn
-  if (gameState.activeHandIndex < gameState.playerHands.length - 1) {
-    return {
-      ...gameState,
-      activeHandIndex: gameState.activeHandIndex + 1,
-    };
-  } else {
-    // All hands done, dealer plays
-    return playDealer(gameState);
-  }
-}
-
-// Double down action
-export function doubleDown(gameState: GameState): GameState {
-  if (gameState.phase !== "player-turn") {
-    return gameState;
-  }
-
-  const currentHand = gameState.playerHands[gameState.activeHandIndex];
-  if (!currentHand.canDouble) {
-    return gameState;
-  }
-
-  // Double the bet for this hand
-  const doubledBet = gameState.handBets[gameState.activeHandIndex] * 2;
-  const newTotalBet =
-    gameState.totalBet -
-    gameState.handBets[gameState.activeHandIndex] +
-    doubledBet;
-  const newHandBets = [...gameState.handBets];
-  newHandBets[gameState.activeHandIndex] = doubledBet;
-
-  // Deal one card
-  const { card, newIndex } = dealCard(gameState.deck, gameState.deckIndex);
-  const newHand = evaluateHand([...currentHand.cards, card]);
-
-  const newPlayerHands = [...gameState.playerHands];
-  newPlayerHands[gameState.activeHandIndex] = newHand;
-
-  // Move to next hand or dealer turn
-  if (gameState.activeHandIndex < newPlayerHands.length - 1) {
-    return {
-      ...gameState,
-      playerHands: newPlayerHands,
-      activeHandIndex: gameState.activeHandIndex + 1,
-      handBets: newHandBets,
-      totalBet: newTotalBet,
-      deckIndex: newIndex,
-    };
-  } else {
-    // All hands done, dealer plays
-    return playDealer({
-      ...gameState,
-      playerHands: newPlayerHands,
-      handBets: newHandBets,
-      totalBet: newTotalBet,
-      deckIndex: newIndex,
-    });
-  }
-}
-
-// Split action
-export function split(
-  gameState: GameState,
-  rules: GameRules = DEFAULT_RULES
-): GameState {
-  if (gameState.phase !== "player-turn") {
-    return gameState;
-  }
-
-  const currentHand = gameState.playerHands[gameState.activeHandIndex];
-  if (
-    !currentHand.canSplit ||
-    gameState.playerHands.length >= rules.maxSplits
-  ) {
-    return gameState;
-  }
-
-  // Split the hand
-  const card1 = currentHand.cards[0];
-  const card2 = currentHand.cards[1];
-
-  // Deal two new cards
-  const { card: newCard1, newIndex: idx1 } = dealCard(
-    gameState.deck,
-    gameState.deckIndex
+export function evaluateHand(cards: Card[]): HandValue {
+  const hardTotal = cards.reduce(
+    (sum, card) => sum + (card.rank === "A" ? 1 : cardValue(card.rank)),
+    0
   );
-  const { card: newCard2, newIndex: idx2 } = dealCard(gameState.deck, idx1);
-
-  const hand1 = evaluateHand([card1, newCard1]);
-  const hand2 = evaluateHand([card2, newCard2]);
-
-  // Add bet for new hand
-  const splitBet = gameState.handBets[gameState.activeHandIndex];
-  const newTotalBet = gameState.totalBet + splitBet;
-  const newHandBets = [...gameState.handBets];
-  newHandBets.splice(gameState.activeHandIndex, 1, splitBet, splitBet); // Both hands get the same bet
-
-  // Replace current hand with two hands
-  const newPlayerHands = [...gameState.playerHands];
-  newPlayerHands.splice(gameState.activeHandIndex, 1, hand1, hand2);
-
-  // If split aces, typically only one card per hand
-  // For now, we'll allow normal play after splitting aces
-
-  return {
-    ...gameState,
-    playerHands: newPlayerHands,
-    handBets: newHandBets,
-    totalBet: newTotalBet,
-    deckIndex: idx2,
-  };
+  const isSoft = cards.some((card) => card.rank === "A") && hardTotal <= 11;
+  const total = isSoft ? hardTotal + 10 : hardTotal;
+  return { total, isSoft, isBust: total > 21 };
 }
 
-// Dealer plays according to rules
-function playDealer(
-  gameState: GameState,
-  rules: GameRules = DEFAULT_RULES
-): GameState {
-  let dealerHand = gameState.dealerHand;
-  let deckIndex = gameState.deckIndex;
+export function isPair(cards: Card[]): boolean {
+  return (
+    cards.length === 2 && cardValue(cards[0].rank) === cardValue(cards[1].rank)
+  );
+}
 
-  // Dealer must hit until 17 or higher
-  // If dealerStandsOnSoft17 is true, dealer stands on soft 17
-  // Otherwise, dealer hits on soft 17
-  while (
-    dealerHand.total < 17 ||
-    (dealerHand.total === 17 &&
-      dealerHand.isSoft &&
-      !rules.dealerStandsOnSoft17)
-  ) {
-    const { card, newIndex } = dealCard(gameState.deck, deckIndex);
-    dealerHand = evaluateHand([...dealerHand.cards, card]);
-    deckIndex = newIndex;
+function isNatural(cards: Card[]): boolean {
+  return cards.length === 2 && evaluateHand(cards).total === 21;
+}
+
+export function totalBet(round: Round): number {
+  return round.hands.reduce((sum, hand) => sum + hand.bet, 0);
+}
+
+// Deal a new round. The shoe is fresh each round and never runs out mid-round.
+export function startRound(bet: number, shoe: Card[] = createShoe()): Round {
+  if (!Number.isInteger(bet) || bet <= 0) {
+    throw new Error(`Invalid bet amount: ${bet}`);
   }
 
-  // Calculate results
-  return calculateResults({
-    ...gameState,
-    dealerHand,
-    deckIndex,
-    phase: "result",
-  });
+  const cards = [shoe[0], shoe[2]];
+  const dealer = [shoe[1], shoe[3]];
+  const round: Round = {
+    phase: "player-turn",
+    hands: [{ cards, bet, isSplitAce: false, outcome: null }],
+    activeHand: 0,
+    dealer,
+    shoe,
+    shoeIndex: 4,
+    net: 0,
+  };
+
+  // The dealer checks for blackjack before the player acts
+  return isNatural(cards) || isNatural(dealer) ? settle(round) : round;
 }
 
-// Calculate game results
-function calculateResults(gameState: GameState): GameState {
-  const dealerTotal = gameState.dealerHand.total;
-  const dealerBust = gameState.dealerHand.isBust;
-  const dealerBlackjack = gameState.dealerHand.isBlackjack;
+// Moves the active hand can make. `availableChips` is what's left after the
+// bets already on the table, since doubling and splitting cost another bet.
+export function legalActions(
+  round: Round,
+  availableChips: number = Infinity
+): GameAction[] {
+  if (round.phase !== "player-turn") return [];
 
-  let totalWinnings = 0;
-  let hasWin = false;
-  let hasLoss = false;
-  let hasPush = false;
-  let hasBlackjack = false;
+  const hand = round.hands[round.activeHand];
+  const actions: GameAction[] = ["hit", "stand"];
+  const isFirstMove = hand.cards.length === 2;
+  const canAddBet = availableChips >= hand.bet;
 
-  // Calculate winnings for each hand using its specific bet
-  for (let i = 0; i < gameState.playerHands.length; i++) {
-    const playerHand = gameState.playerHands[i];
-    const handBet = gameState.handBets[i] || gameState.currentBet; // Fallback to currentBet for safety
-
-    if (playerHand.isBust) {
-      // Player busted, loses bet
-      hasLoss = true;
-      totalWinnings -= handBet;
-    } else if (playerHand.isBlackjack && !dealerBlackjack) {
-      // Player blackjack pays 3:2
-      hasBlackjack = true;
-      hasWin = true;
-      totalWinnings += Math.floor(handBet * 1.5);
-    } else if (dealerBust) {
-      // Dealer busted, player wins
-      hasWin = true;
-      totalWinnings += handBet;
-    } else if (dealerBlackjack && !playerHand.isBlackjack) {
-      // Dealer blackjack, player loses
-      hasLoss = true;
-      totalWinnings -= handBet;
-    } else if (playerHand.total > dealerTotal) {
-      // Player wins
-      hasWin = true;
-      totalWinnings += handBet;
-    } else if (playerHand.total < dealerTotal) {
-      // Player loses
-      hasLoss = true;
-      totalWinnings -= handBet;
-    } else {
-      // Push (tie)
-      hasPush = true;
+  if (isFirstMove && canAddBet) {
+    actions.push("double");
+    if (isPair(hand.cards) && round.hands.length < MAX_HANDS) {
+      actions.push("split");
     }
   }
-
-  let result: GameState["result"] = null;
-  if (hasBlackjack) {
-    result = "blackjack";
-  } else if (hasWin && !hasLoss) {
-    result = "win";
-  } else if (hasLoss && !hasWin) {
-    result = "loss";
-  } else if (hasPush || (hasWin && hasLoss)) {
-    result = "push";
+  if (isFirstMove && round.hands.length === 1) {
+    actions.push("surrender");
   }
-
-  return {
-    ...gameState,
-    winnings: totalWinnings,
-    result,
-    phase: "game-over",
-  };
+  return actions;
 }
 
-// Execute a game action
-export function executeAction(
-  gameState: GameState,
-  action: GameAction,
-  rules: GameRules = DEFAULT_RULES
-): GameState {
+export function applyAction(round: Round, action: GameAction): Round {
+  if (!legalActions(round).includes(action)) return round;
+
+  const { activeHand, shoe, shoeIndex } = round;
+  const hand = round.hands[activeHand];
+  const replaceHand = (...replacement: PlayerHand[]): PlayerHand[] => [
+    ...round.hands.slice(0, activeHand),
+    ...replacement,
+    ...round.hands.slice(activeHand + 1),
+  ];
+
   switch (action) {
     case "hit":
-      return hit(gameState);
+      return skipFinishedHands({
+        ...round,
+        hands: replaceHand({ ...hand, cards: [...hand.cards, shoe[shoeIndex]] }),
+        shoeIndex: shoeIndex + 1,
+      });
     case "stand":
-      return stand(gameState);
+      return skipFinishedHands({ ...round, activeHand: activeHand + 1 });
     case "double":
-      return doubleDown(gameState);
-    case "split":
-      return split(gameState, rules);
+      return skipFinishedHands({
+        ...round,
+        hands: replaceHand({
+          ...hand,
+          cards: [...hand.cards, shoe[shoeIndex]],
+          bet: hand.bet * 2,
+        }),
+        shoeIndex: shoeIndex + 1,
+        activeHand: activeHand + 1,
+      });
+    case "split": {
+      const isSplitAce = hand.cards[0].rank === "A";
+      const [first, second] = hand.cards.map((card, i) => ({
+        ...hand,
+        cards: [card, shoe[shoeIndex + i]],
+        isSplitAce,
+      }));
+      return skipFinishedHands({
+        ...round,
+        hands: replaceHand(first, second),
+        shoeIndex: shoeIndex + 2,
+      });
+    }
     case "surrender":
-      // Surrender: lose half the bet for the current hand
-      const surrenderHandBet =
-        gameState.handBets[gameState.activeHandIndex] || gameState.currentBet;
       return {
-        ...gameState,
-        phase: "game-over",
-        result: "loss",
-        winnings: -Math.floor(surrenderHandBet / 2),
+        ...round,
+        phase: "settled",
+        hands: [{ ...hand, outcome: "surrender" }],
+        net: -Math.floor(hand.bet / 2),
       };
+  }
+}
+
+// Move past hands with nothing left to decide; the dealer plays after the last
+function skipFinishedHands(round: Round): Round {
+  let activeHand = round.activeHand;
+  while (activeHand < round.hands.length) {
+    const hand = round.hands[activeHand];
+    if (!hand.isSplitAce && evaluateHand(hand.cards).total < 21) {
+      return { ...round, activeHand };
+    }
+    activeHand++;
+  }
+  return playDealer({ ...round, activeHand: round.hands.length - 1 });
+}
+
+function playDealer(round: Round): Round {
+  const dealer = [...round.dealer];
+  let shoeIndex = round.shoeIndex;
+
+  // If every hand busted, the round is already lost and the dealer doesn't draw
+  if (round.hands.some((hand) => !evaluateHand(hand.cards).isBust)) {
+    while (evaluateHand(dealer).total < 17) {
+      dealer.push(round.shoe[shoeIndex]);
+      shoeIndex++;
+    }
+  }
+  return settle({ ...round, dealer, shoeIndex });
+}
+
+function settle(round: Round): Round {
+  const dealer = evaluateHand(round.dealer);
+  const dealerNatural = isNatural(round.dealer);
+  const wasSplit = round.hands.length > 1;
+
+  const outcomeOf = (hand: PlayerHand): HandOutcome => {
+    const player = evaluateHand(hand.cards);
+    const natural = !wasSplit && isNatural(hand.cards);
+    if (player.isBust) return "bust";
+    if (natural && dealerNatural) return "push";
+    if (natural) return "blackjack";
+    if (dealerNatural) return "loss";
+    if (dealer.isBust || player.total > dealer.total) return "win";
+    return player.total === dealer.total ? "push" : "loss";
+  };
+
+  const hands = round.hands.map((hand) => ({
+    ...hand,
+    outcome: outcomeOf(hand),
+  }));
+  return {
+    ...round,
+    phase: "settled",
+    hands,
+    net: hands.reduce((sum, hand) => sum + payout(hand), 0),
+  };
+}
+
+// Chips won or lost by a settled hand
+function payout(hand: PlayerHand): number {
+  switch (hand.outcome) {
+    case "blackjack":
+      return Math.floor(hand.bet * 1.5);
+    case "win":
+      return hand.bet;
+    case "loss":
+    case "bust":
+      return -hand.bet;
     default:
-      return gameState;
+      return 0;
   }
 }

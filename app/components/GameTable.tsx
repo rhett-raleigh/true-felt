@@ -1,119 +1,65 @@
-"use client";
+import type { Card, Round } from "@/app/types/game";
+import {
+  describeTotal,
+  describeUpCard,
+  formatChips,
+  OUTCOME_LABELS,
+} from "@/app/lib/labels";
+import CardRow from "./CardRow";
 
-import type { GameState } from "@/app/types/game";
-import Hand from "./Hand";
-import GameControls from "./GameControls";
-import StrategyHint from "./StrategyHint";
-import type { StrategyRecommendation } from "@/app/types/game";
+export default function GameTable({ round }: { round: Round | null }) {
+  if (!round) {
+    return (
+      <div className="flex min-h-80 items-center justify-center rounded-2xl bg-felt p-6 text-center text-white">
+        <p className="font-display text-2xl font-semibold text-balance">
+          Blackjack pays 3 to 2. Dealer stands on all 17s.
+        </p>
+      </div>
+    );
+  }
 
-interface GameTableProps {
-  gameState: GameState;
-  onAction: (action: string) => void;
-  recommendation?: StrategyRecommendation;
-  disabled?: boolean;
-}
-
-export default function GameTable({
-  gameState,
-  onAction,
-  recommendation,
-  disabled = false,
-}: GameTableProps) {
-  const currentHand = gameState.playerHands[gameState.activeHandIndex];
-  const showDealerCard =
-    gameState.phase === "dealer-turn" ||
-    gameState.phase === "result" ||
-    gameState.phase === "game-over";
+  const isSettled = round.phase === "settled";
+  const isSplit = round.hands.length > 1;
+  const dealerCards: (Card | null)[] = isSettled
+    ? round.dealer
+    : [round.dealer[0], null];
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-6 w-full max-w-4xl mx-auto p-2 sm:p-4">
-      {/* Dealer Section */}
-      <div className="flex flex-col items-center gap-4">
-        <Hand
-          hand={gameState.dealerHand}
-          label="Dealer"
-          faceDown={!showDealerCard}
-        />
-        {gameState.dealerUpCard && (
-          <div className="text-xs text-gray-500 dark:text-gray-400">
-            Up Card: {gameState.dealerUpCard.rank} {gameState.dealerUpCard.suit}
-          </div>
-        )}
+    <div className="flex min-h-80 flex-col items-center justify-between gap-6 rounded-2xl bg-felt px-3 py-5 text-white">
+      <div className="flex flex-col items-center gap-2">
+        <span>
+          {isSettled
+            ? `Dealer has ${describeTotal(round.dealer)}`
+            : `Dealer shows ${describeUpCard(round.dealer[0])}`}
+        </span>
+        <CardRow cards={dealerCards} />
       </div>
 
-      {/* Strategy Hint */}
-      {gameState.phase === "player-turn" && recommendation && (
-        <StrategyHint recommendation={recommendation} />
-      )}
-
-      {/* Player Hands Section */}
-      <div className="flex flex-col gap-4">
-        {gameState.playerHands.map((hand, index) => (
-          <div key={index} className="flex flex-col items-center gap-2">
-            <Hand
-              hand={hand}
-              label={
-                gameState.playerHands.length > 1
-                  ? `Hand ${index + 1}`
-                  : "Your Hand"
-              }
-              isActive={
-                index === gameState.activeHandIndex &&
-                gameState.phase === "player-turn"
-              }
-            />
-            {hand.isBust && (
-              <div className="text-red-600 dark:text-red-400 font-semibold">
-                Bust!
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {/* Game Controls */}
-      {gameState.phase === "player-turn" && (
-        <div className="flex flex-col items-center gap-4">
-          <GameControls
-            currentHand={currentHand}
-            onAction={(action) => onAction(action)}
-            recommendation={recommendation}
-            disabled={disabled}
-          />
-        </div>
-      )}
-
-      {/* Result Display */}
-      {gameState.phase === "game-over" && gameState.result && (
-        <div className="text-center p-6 rounded-lg bg-gray-100 dark:bg-gray-800">
-          <div className="text-2xl font-bold mb-2">
-            {gameState.result === "win" && (
-              <span className="text-green-600 dark:text-green-400">
-                You Win!
+      <div className="flex flex-wrap items-end justify-center gap-x-4 gap-y-3">
+        {round.hands.map((hand, index) => {
+          const isActive = !isSettled && index === round.activeHand;
+          return (
+            <div
+              key={index}
+              aria-current={isActive && isSplit ? "true" : undefined}
+              className={`flex flex-col items-center gap-2 rounded-xl p-2 ${
+                isSplit && isActive ? "ring-2 ring-chip" : ""
+              } ${isSplit && !isActive && !isSettled ? "opacity-70" : ""}`}
+            >
+              <CardRow cards={hand.cards} isSmall={isSplit} />
+              <span>
+                {isSplit ? `Hand ${index + 1}:` : "You have"}{" "}
+                {describeTotal(hand.cards)}
               </span>
-            )}
-            {gameState.result === "loss" && (
-              <span className="text-red-600 dark:text-red-400">You Lose</span>
-            )}
-            {gameState.result === "push" && (
-              <span className="text-yellow-600 dark:text-yellow-400">
-                Push (Tie)
+              <span className="text-sm tabular-nums">
+                {hand.outcome
+                  ? OUTCOME_LABELS[hand.outcome]
+                  : `Bet ${formatChips(hand.bet)}`}
               </span>
-            )}
-            {gameState.result === "blackjack" && (
-              <span className="text-green-600 dark:text-green-400">
-                Blackjack! 🎉
-              </span>
-            )}
-          </div>
-          {gameState.winnings !== 0 && (
-            <div className="text-lg">
-              {gameState.winnings > 0 ? "+" : ""}
-              {gameState.winnings.toLocaleString()} chips
             </div>
-          )}
-        </div>
-      )}
+          );
+        })}
+      </div>
     </div>
   );
 }

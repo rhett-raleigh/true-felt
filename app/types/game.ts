@@ -1,4 +1,3 @@
-// Card and Suit types
 export type Suit = "hearts" | "diamonds" | "clubs" | "spades";
 export type Rank =
   | "A"
@@ -18,65 +17,52 @@ export type Rank =
 export interface Card {
   suit: Suit;
   rank: Rank;
-  value: number; // Numeric value for calculations (A can be 1 or 11)
 }
 
-// Hand evaluation
-export interface Hand {
+export interface HandValue {
+  total: number; // Best total: an Ace counts as 11 when that doesn't bust
+  isSoft: boolean; // An Ace is currently counted as 11
+  isBust: boolean;
+}
+
+export type GameAction = "hit" | "stand" | "double" | "split" | "surrender";
+
+export type HandOutcome =
+  | "blackjack"
+  | "win"
+  | "push"
+  | "loss"
+  | "bust"
+  | "surrender";
+
+export interface PlayerHand {
   cards: Card[];
-  total: number; // Best total (Ace as 11 if possible)
-  softTotal: number; // Total with Ace as 1
-  isSoft: boolean; // Has usable Ace
-  isBlackjack: boolean; // 21 with 2 cards
-  isBust: boolean; // Over 21
-  canSplit: boolean; // First two cards are same rank
-  canDouble: boolean; // Can double down
+  bet: number; // Includes the extra bet after a double
+  isSplitAce: boolean; // Split Aces get one card and no further action
+  outcome: HandOutcome | null; // Set once the round is settled
 }
 
-// Game actions
-export type GameAction =
-  | "hit"
-  | "stand"
-  | "double"
-  | "split"
-  | "surrender"
-  | "insurance";
+export interface Round {
+  phase: "player-turn" | "settled";
+  hands: PlayerHand[]; // More than one after a split
+  activeHand: number;
+  dealer: Card[]; // The first card is the up card, the second is the hole card
+  shoe: Card[];
+  shoeIndex: number;
+  net: number; // Chips won or lost across all hands, set once settled
+}
 
-// Strategy recommendation
-export interface StrategyRecommendation {
+export interface Recommendation {
   action: GameAction;
   reason: string;
-  isOptimal: boolean;
 }
 
-// Game state
-export type GamePhase =
-  | "betting"
-  | "dealing"
-  | "player-turn"
-  | "dealer-turn"
-  | "result"
-  | "game-over";
-
-export interface GameState {
-  phase: GamePhase;
-  playerHands: Hand[]; // Array for split hands
-  activeHandIndex: number; // Which hand is currently being played
-  dealerHand: Hand;
-  dealerUpCard: Card | null;
-  currentBet: number; // Original bet amount per hand
-  handBets: number[]; // Bet amount for each hand (accounts for doubles)
-  totalBet: number; // Sum of all bets (including splits and doubles)
-  result: "win" | "loss" | "push" | "blackjack" | null;
-  winnings: number;
-  deck: Card[];
-  deckIndex: number; // Current position in deck
-}
-
-// Currency and storage
-export interface CurrencyState {
-  balance: number;
-  lastDailyBonus: number | null; // Timestamp
+// How the player's last move compared with the book
+export interface MoveFeedback {
+  played: GameAction;
+  book: GameAction;
+  reason: string;
+  isCorrect: boolean;
 }
 
 export interface GameStats {
@@ -89,22 +75,20 @@ export interface GameStats {
   strategyDeviated: number;
 }
 
-export interface StoredData {
-  currency: CurrencyState;
-  stats: GameStats;
-  settings: {
-    hintsEnabled: boolean;
-    soundEnabled: boolean;
-  };
+export interface PracticeStats {
+  answered: number;
+  correct: number;
+  bestStreak: number;
 }
 
-// Game rules configuration
-export interface GameRules {
-  numDecks: number;
-  dealerStandsOnSoft17: boolean;
-  doubleAfterSplit: boolean;
-  maxSplits: number;
-  blackjackPayout: number; // 1.5 for 3:2
-  insuranceAvailable: boolean;
-  surrenderAvailable: boolean;
+export interface StoredData {
+  currency: {
+    balance: number;
+    lastDailyBonus: number | null; // Timestamp
+  };
+  stats: GameStats;
+  practice: PracticeStats;
+  settings: {
+    hintsEnabled: boolean;
+  };
 }

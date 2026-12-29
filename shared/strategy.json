@@ -1,0 +1,116 @@
+{
+  "rules": "6 decks, dealer stands on all 17s, double after split, late surrender",
+  "dealer": ["2", "3", "4", "5", "6", "7", "8", "9", "10", "A"],
+  "codes": {
+    "H": "Hit",
+    "S": "Stand",
+    "D": "Double, or hit if you can't",
+    "E": "Double, or stand if you can't",
+    "P": "Split",
+    "R": "Surrender, or hit if you can't"
+  },
+  "hard": {
+    "8": "HHHHHHHHHH",
+    "9": "HDDDDHHHHH",
+    "10": "DDDDDDDDHH",
+    "11": "DDDDDDDDDH",
+    "12": "HHSSSHHHHH",
+    "13": "SSSSSHHHHH",
+    "14": "SSSSSHHHHH",
+    "15": "SSSSSHHHRH",
+    "16": "SSSSSHHRRR",
+    "17": "SSSSSSSSSS"
+  },
+  "soft": {
+    "12": "HHHHHHHHHH",
+    "13": "HHHDDHHHHH",
+    "14": "HHHDDHHHHH",
+    "15": "HHDDDHHHHH",
+    "16": "HHDDDHHHHH",
+    "17": "HDDDDHHHHH",
+    "18": "SEEEESSHHH",
+    "19": "SSSSSSSSSS"
+  },
+  "pairs": {
+    "2": "PPPPPPHHHH",
+    "3": "PPPPPPHHHH",
+    "4": "HHHPPHHHHH",
+    "5": "DDDDDDDDHH",
+    "6": "PPPPPHHHHH",
+    "7": "PPPPPPHHHH",
+    "8": "PPPPPPPPPP",
+    "9": "PPPPPSPPSS",
+    "10": "SSSSSSSSSS",
+    "A": "PPPPPPPPPP"
+  },
+  "reasons": {
+    "hard-8": { "H": "No single card can bust you here, and {total} won't win on its own. Take a card." },
+    "hard-9": {
+      "D": "{Dealer} is a weak card for the dealer and one more card can make you a strong 19. Get more money out.",
+      "H": "You can't bust, so take a card. Against {dealer}, 9 isn't strong enough to double."
+    },
+    "hard-10": {
+      "D": "Nearly a third of the deck is worth 10, which would give you 20. You're the favorite against {dealer}, so double.",
+      "H": "You can't bust, so take a card. {Dealer} is too strong to double into with 10."
+    },
+    "hard-11": {
+      "D": "The best doubling hand there is: any 10-value card makes 21.",
+      "H": "You can't bust, so take a card. The dealer's Ace is strong enough that doubling costs you a little."
+    },
+    "hard-12": {
+      "S": "Only a 10-value card busts you, but the dealer busts often enough showing {dealer} that waiting is better.",
+      "H": "Only a 10-value card busts you, and {dealer} doesn't bust often enough to wait it out. Take a card."
+    },
+    "hard-stiff": {
+      "S": "The dealer has to keep drawing from a weak {dealer}. Don't risk busting first; let the dealer do it.",
+      "H": "The dealer will usually finish with 17 or better showing {dealer}, which beats {total}. Hitting is risky, but standing loses more.",
+      "R": "This is one of the worst spots in the game. Hitting or standing loses more than half your bet on average, so give up half and move on."
+    },
+    "hard-17": { "S": "Most cards would bust you. Stand on every hard 17 or higher." },
+    "soft-12": { "H": "You can't bust a soft hand with one card. Take a card." },
+    "soft-low": {
+      "D": "You can't bust with one card, and the dealer is weak showing {dealer}. Get more money out.",
+      "H": "The Ace can drop to 1, so you can't bust with one card. A free chance to improve."
+    },
+    "soft-17": {
+      "D": "17 only wins if the dealer busts. You can't bust with one card and {dealer} is weak, so double.",
+      "H": "Never stand on soft 17. It only wins if the dealer busts, and one more card can't bust you."
+    },
+    "soft-18": {
+      "E": "18 is already good, but {dealer} is weak for the dealer and you can't bust with one card. Press the advantage.",
+      "S": "18 holds up well enough against {dealer}. Keep it.",
+      "H": "18 feels safe, but it's behind against {dealer}. You can't bust with one card, so try to improve."
+    },
+    "soft-19": { "S": "{total} is already a strong hand. Keep it." },
+    "pair-A": { "P": "Together they're a weak 12. Apart, each Ace has a good chance of becoming 21." },
+    "pair-10": { "S": "20 loses only to 21. Don't break up a great hand to chase two good ones." },
+    "pair-9": {
+      "P": "18 is fine, but against {dealer} two hands starting from 9 do better.",
+      "S": "Your 18 does better against {dealer} than two hands starting from 9 would."
+    },
+    "pair-8": { "P": "16 is the worst total in the game. Two hands starting from 8 are both better, whatever the dealer shows." },
+    "pair-7": {
+      "P": "14 is a poor hand. Two hands starting from 7 do better against {dealer}.",
+      "H": "Splitting would put a second bet up against a strong {dealer}. Hit the 14."
+    },
+    "pair-6": {
+      "P": "12 is a poor hand and {dealer} is weak for the dealer. Two hands starting from 6 do better.",
+      "H": "Splitting would put a second bet up against {dealer}. Hit the 12."
+    },
+    "pair-5": {
+      "D": "Never split 5s. Together they're 10, a great hand to double against {dealer}.",
+      "H": "Never split 5s. Play them as 10, and against {dealer} just take a card."
+    },
+    "pair-4": {
+      "P": "{Dealer} is as weak as the dealer gets. Splitting puts more money out, and you can still double afterwards.",
+      "H": "8 is a decent start and can't bust. Keep the hand together and take a card."
+    },
+    "pair-low": {
+      "P": "Against {dealer}, two hands starting low do better than one, and you can double if a good card lands.",
+      "H": "Splitting would put a second bet up against a strong {dealer}. Take a card instead."
+    },
+    "no-double-hit": { "*": "The book would double here if it could. You can't double now, so hit." },
+    "no-double-stand": { "*": "The book would double here if it could. You can't double now, so stand." },
+    "no-surrender": { "*": "The book would surrender this as your first move. That's no longer possible, and hitting loses a little less than standing." }
+  }
+}

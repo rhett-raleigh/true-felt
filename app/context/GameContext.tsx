@@ -1,184 +1,121 @@
 "use client";
 
+import { createContext, ReactNode, useContext, useState } from "react";
+import type { GameAction, MoveFeedback, Round } from "@/app/types/game";
 import {
-  createContext,
-  useContext,
-  useState,
-  useCallback,
-  ReactNode,
-} from "react";
-import type {
-  GameState,
-  GameAction,
-  StrategyRecommendation,
-  GameStats,
-} from "@/app/types/game";
-import {
-  initializeGame,
-  executeAction,
-  DEFAULT_RULES,
+  applyAction,
+  legalActions,
+  startRound,
+  totalBet,
 } from "@/app/lib/gameEngine";
-import { getStrategyRecommendation, isActionOptimal } from "@/app/lib/strategy";
-import {
-  getBalance,
-  updateBalance,
-  updateStats,
-  getStats,
-} from "@/app/lib/storage";
-import { applyWinnings } from "@/app/lib/currency";
+import { describeSituation } from "@/app/lib/labels";
+import { getStoredData, updateStoredData } from "@/app/lib/storage";
+import { getRecommendation } from "@/app/lib/strategy";
+
+export interface Move extends MoveFeedback {
+  situation: string;
+}
 
 interface GameContextType {
-  gameState: GameState | null;
-  balance: number;
-  recommendation: StrategyRecommendation | null;
-  startGame: (bet: number) => void;
-  makeMove: (action: GameAction) => void;
-  endGame: () => void;
-  refreshBalance: () => void;
+  round: Round | null;
+  moves: Move[]; // Every move this round, compared with the book
+  bet: number;
+  setBet: (bet: number) => void;
+  deal: () => void;
+  act: (action: GameAction) => void;
+  leaveTable: () => void;
 }
 
 const GameContext = createContext<GameContextType | undefined>(undefined);
 
+// Chips not already bet on the round in progress
+export function chipsLeft(balance: number, round: Round | null): number {
+  return round?.phase === "player-turn" ? balance - totalBet(round) : balance;
+}
+
+function saveResult({ net, hands }: Round): void {
+  updateStoredData((data) => ({
+    ...data,
+    currency: { ...data.currency, balance: data.currency.balance + net },
+    stats: {
+      ...data.stats,
+      gamesPlayed: data.stats.gamesPlayed + 1,
+      wins: data.stats.wins + (net > 0 ? 1 : 0),
+      losses: data.stats.losses + (net < 0 ? 1 : 0),
+      pushes: data.stats.pushes + (net === 0 ? 1 : 0),
+      blackjacks:
+        data.stats.blackjacks + (hands[0].outcome === "blackjack" ? 1 : 0),
+    },
+  }));
+}
+
 export function GameProvider({ children }: { children: ReactNode }) {
-  const [gameState, setGameState] = useState<GameState | null>(null);
-  const [balance, setBalance] = useState(getBalance());
-  const [recommendation, setRecommendation] =
-    useState<StrategyRecommendation | null>(null);
+  const [round, setRound] = useState<Round | null>(null);
+  const [moves, setMoves] = useState<Move[]>([]);
+  const [bet, setBet] = useState(100);
 
-  const refreshBalance = useCallback(() => {
-    setBalance(getBalance());
-  }, []);
+  // The balance only changes when a round settles, so leaving mid-round
+  // costs nothing
+  const advance = (next: Round): void => {
+    setRound(next);
+    if (next.phase === "settled") saveResult(next);
+  };
 
-  const handleGameEnd = useCallback((finalState: GameState) => {
-    // Update balance with winnings
-    const newBalance = applyWinnings(finalState.winnings);
-    // Ensure balance is never null/undefined
-    setBalance(newBalance ?? getBalance() ?? 10000);
+  const deal = (): void => {
+    if (bet > getStoredData().currency.balance) return;
+    setMoves([]);
+    advance(startRound(bet));
+  };
 
-    // Update statistics - accumulate with existing stats
-    const currentStats = getStats();
-    const statsUpdate: Partial<GameStats> = {
-      gamesPlayed: currentStats.gamesPlayed + 1,
-    };
+  const act = (action: GameAction): void => {
+    if (!round) return;
+    const legal = legalActions(
+      round,
+      chipsLeft(getStoredData().currency.balance, round)
+    );
+    if (!legal.includes(action)) return;
 
-    if (finalState.result === "win") {
-      statsUpdate.wins = currentStats.wins + 1;
-    } else if (finalState.result === "loss") {
-      statsUpdate.losses = currentStats.losses + 1;
-    } else if (finalState.result === "push") {
-      statsUpdate.pushes = currentStats.pushes + 1;
-    } else if (finalState.result === "blackjack") {
-      statsUpdate.blackjacks = currentStats.blackjacks + 1;
-      statsUpdate.wins = currentStats.wins + 1;
-    }
+    const { cards } = round.hands[round.activeHand];
+    const upCard = round.dealer[0];
+    const book = getRecommendation(cards, upCard, legal);
+    const isCorrect = action === book.action;
 
-    updateStats(statsUpdate);
-  }, []);
+    setMoves([
+      ...moves,
+      {
+        played: action,
+        book: book.action,
+        reason: book.reason,
+        isCorrect,
+        situation: describeSituation(cards, upCard),
+      },
+    ]);
+    updateStoredData((data) => ({
+      ...data,
+      stats: {
+        ...data.stats,
+        strategyFollowed: data.stats.strategyFollowed + (isCorrect ? 1 : 0),
+        strategyDeviated: data.stats.strategyDeviated + (isCorrect ? 0 : 1),
+      },
+    }));
+    advance(applyAction(round, action));
+  };
 
-  const startGame = useCallback(
-    (bet: number) => {
-      if (bet > balance) {
-        return;
-      }
-
-      // Deduct bet from balance
-      updateBalance(-bet);
-      setBalance(getBalance());
-
-      // Initialize game
-      const newGameState = initializeGame(bet, DEFAULT_RULES);
-      setGameState(newGameState);
-
-      // If game ended immediately (e.g., blackjack), handle results
-      if (newGameState.phase === "game-over") {
-        handleGameEnd(newGameState);
-        setRecommendation(null);
-      } else if (
-        newGameState.phase === "player-turn" &&
-        newGameState.dealerUpCard
-      ) {
-        // Calculate initial recommendation if player turn
-        const currentHand =
-          newGameState.playerHands[newGameState.activeHandIndex];
-        const rec = getStrategyRecommendation(
-          currentHand,
-          newGameState.dealerUpCard
-        );
-        setRecommendation(rec);
-      } else {
-        setRecommendation(null);
-      }
-    },
-    [balance, handleGameEnd]
-  );
-
-  const makeMove = useCallback(
-    (action: GameAction) => {
-      if (!gameState || gameState.phase !== "player-turn") {
-        return;
-      }
-
-      const dealerUpCard = gameState.dealerUpCard;
-
-      // Check if action follows strategy
-      if (dealerUpCard && recommendation) {
-        const optimal = isActionOptimal(action, recommendation);
-        const currentStats = getStats();
-        updateStats({
-          strategyFollowed: currentStats.strategyFollowed + (optimal ? 1 : 0),
-          strategyDeviated: currentStats.strategyDeviated + (optimal ? 0 : 1),
-        });
-      }
-
-      // Execute action
-      const newGameState = executeAction(gameState, action, DEFAULT_RULES);
-      setGameState(newGameState);
-
-      // Update recommendation for new state
-      if (newGameState.phase === "player-turn" && newGameState.dealerUpCard) {
-        const newCurrentHand =
-          newGameState.playerHands[newGameState.activeHandIndex];
-        const rec = getStrategyRecommendation(
-          newCurrentHand,
-          newGameState.dealerUpCard
-        );
-        setRecommendation(rec);
-      } else {
-        setRecommendation(null);
-      }
-
-      // If game is over, handle results
-      if (newGameState.phase === "game-over") {
-        handleGameEnd(newGameState);
-      }
-    },
-    [gameState, recommendation, handleGameEnd]
-  );
-
-  const endGame = useCallback(() => {
-    setGameState(null);
-    setRecommendation(null);
-    refreshBalance();
-  }, [refreshBalance]);
+  const leaveTable = (): void => {
+    setRound(null);
+    setMoves([]);
+  };
 
   return (
     <GameContext.Provider
-      value={{
-        gameState,
-        balance,
-        recommendation,
-        startGame,
-        makeMove,
-        endGame,
-        refreshBalance,
-      }}
+      value={{ round, moves, bet, setBet, deal, act, leaveTable }}
     >
       {children}
     </GameContext.Provider>
   );
 }
 
-export function useGame() {
+export function useGame(): GameContextType {
   const context = useContext(GameContext);
   if (context === undefined) {
     throw new Error("useGame must be used within a GameProvider");

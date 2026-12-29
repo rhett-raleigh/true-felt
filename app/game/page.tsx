@@ -1,104 +1,139 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useGame } from '@/app/context/GameContext';
-import GameTable from '@/app/components/GameTable';
-import BettingControls from '@/app/components/BettingControls';
-import CurrencyDisplay from '@/app/components/CurrencyDisplay';
-import Link from 'next/link';
-import { getMinBet } from '@/app/lib/currency';
+import ActionButtons from "@/app/components/ActionButtons";
+import BettingControls from "@/app/components/BettingControls";
+import DailyBonus from "@/app/components/DailyBonus";
+import Feedback from "@/app/components/Feedback";
+import GameTable from "@/app/components/GameTable";
+import { chipsLeft, Move, useGame } from "@/app/context/GameContext";
+import { legalActions } from "@/app/lib/gameEngine";
+import { ACTION_LABELS, formatChips } from "@/app/lib/labels";
+import { setHintsEnabled, useStoredData } from "@/app/lib/storage";
+import { getRecommendation } from "@/app/lib/strategy";
 
 export default function GamePage() {
-  const { gameState, balance, recommendation, startGame, makeMove, endGame, refreshBalance } = useGame();
-  const [currentBet, setCurrentBet] = useState(Math.min(100, balance));
+  const { round, moves, bet, setBet, deal, act, leaveTable } = useGame();
+  const data = useStoredData();
+  if (!data) return null;
 
-  const handleBetConfirm = (bet: number) => {
-    if (typeof bet !== 'number' || isNaN(bet)) {
-      console.error('Invalid bet amount:', bet);
-      return;
-    }
-    startGame(bet);
-  };
+  const { balance } = data.currency;
+  const { hintsEnabled } = data.settings;
+  const available = chipsLeft(balance, round);
+  const legal = round ? legalActions(round, available) : [];
+  const recommendation =
+    round && legal.length > 0
+      ? getRecommendation(
+          round.hands[round.activeHand].cards,
+          round.dealer[0],
+          legal
+        )
+      : null;
+  const lastMove = moves.at(-1);
 
-  const handleAction = (action: string) => {
-    makeMove(action as any);
-  };
-
-  const handleNewGame = () => {
-    endGame();
-    setCurrentBet(Math.min(100, balance));
+  const handleNextRound = (): void => {
+    if (bet > balance) setBet(0);
+    leaveTable();
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-green-900 to-green-700 dark:from-green-950 dark:to-green-900 p-4">
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6">
-          <Link
-            href="/"
-            className="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold transition-colors min-h-[44px] flex items-center w-full sm:w-auto justify-center sm:justify-start"
-          >
-            ← Home
-          </Link>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white text-center">Blackjack Strategy</h1>
-          <div className="w-full sm:w-auto">
-            <CurrencyDisplay onBalanceChange={refreshBalance} showDailyBonus={false} />
-          </div>
-        </div>
-
-        {/* Game Content */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl p-6">
-          {!gameState || gameState.phase === 'betting' ? (
-            <div className="flex flex-col items-center gap-6">
-              <div className="text-center">
-                <h2 className="text-2xl font-bold mb-2 text-gray-900 dark:text-white">
-                  Place Your Bet
-                </h2>
-                <p className="text-gray-600 dark:text-gray-400">
-                  Select your bet amount and start playing
-                </p>
-              </div>
-              <BettingControls
-                balance={balance}
-                currentBet={currentBet}
-                onBetChange={setCurrentBet}
-                onConfirm={handleBetConfirm}
-                disabled={balance < 10}
-              />
-            </div>
-          ) : gameState.phase === 'game-over' ? (
-            <div className="flex flex-col items-center gap-6">
-              <GameTable
-                gameState={gameState}
-                onAction={handleAction}
-                recommendation={recommendation}
-                disabled={true}
-              />
-              <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
-                <button
-                  onClick={handleNewGame}
-                  className="px-6 py-3 rounded-lg font-bold text-lg bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800 transition-colors min-h-[48px] w-full sm:w-auto"
-                >
-                  New Game
-                </button>
-                <Link
-                  href="/"
-                  className="px-6 py-3 rounded-lg font-bold text-lg bg-gray-600 text-white hover:bg-gray-700 active:bg-gray-800 transition-colors min-h-[48px] flex items-center justify-center w-full sm:w-auto"
-                >
-                  Back to Home
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <GameTable
-              gameState={gameState}
-              onAction={handleAction}
-              recommendation={recommendation}
-              disabled={false}
-            />
-          )}
-        </div>
+    <div className="mx-auto flex max-w-xl flex-col gap-4 pt-2">
+      <h1 className="sr-only">Play</h1>
+      <div className="flex items-center justify-between">
+        <p className="font-display text-xl font-semibold lining-nums tabular-nums">
+          {formatChips(available)} chips
+        </p>
+        <label className="flex min-h-11 items-center gap-2">
+          <input
+            type="checkbox"
+            className="size-5 accent-brand"
+            checked={hintsEnabled}
+            onChange={(event) => setHintsEnabled(event.target.checked)}
+          />
+          Show hints
+        </label>
       </div>
+
+      <GameTable round={round} />
+
+      {!round && (
+        <>
+          <BettingControls
+            balance={balance}
+            bet={bet}
+            onBetChange={setBet}
+            onDeal={deal}
+          />
+          <DailyBonus />
+        </>
+      )}
+
+      {round && recommendation && (
+        <>
+          <ActionButtons
+            legal={legal}
+            recommended={hintsEnabled ? recommendation.action : undefined}
+            onAction={act}
+          />
+          <div aria-live="polite" className="flex min-h-24 flex-col gap-3">
+            {hintsEnabled ? (
+              <div>
+                <p className="font-semibold">
+                  The book says {ACTION_LABELS[recommendation.action].toLowerCase()}
+                </p>
+                <p>{recommendation.reason}</p>
+              </div>
+            ) : (
+              lastMove && <Feedback move={lastMove} />
+            )}
+          </div>
+        </>
+      )}
+
+      {round?.phase === "settled" && (
+        <>
+          <div aria-live="polite" className="flex flex-col gap-3">
+            <p className="font-display text-2xl font-semibold">
+              {resultText(round.net)}
+            </p>
+            <RoundReview moves={moves} />
+          </div>
+          <button
+            type="button"
+            onClick={handleNextRound}
+            className="min-h-13 rounded-lg bg-brand text-lg font-semibold text-on-brand"
+          >
+            Next round
+          </button>
+        </>
+      )}
     </div>
+  );
+}
+
+function resultText(net: number): string {
+  if (net > 0) return `You win ${formatChips(net)}`;
+  if (net < 0) return `You lose ${formatChips(-net)}`;
+  return "You break even";
+}
+
+function RoundReview({ moves }: { moves: Move[] }) {
+  if (moves.length === 0) {
+    return <p>The round ended on the deal, so there was nothing to decide.</p>;
+  }
+
+  const mistakes = moves.filter((move) => !move.isCorrect);
+  if (mistakes.length === 0) {
+    return <p>You played this round by the book.</p>;
+  }
+
+  return (
+    <ul className="flex flex-col gap-3">
+      {mistakes.map((move, index) => (
+        <li key={index}>
+          <p className="text-sm text-muted">You had {move.situation}</p>
+          <Feedback move={move} />
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -1,26 +1,102 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --paper: #f2f5ef;
+  --surface: #ffffff;
+  --ink: #14211a;
+  --muted: #55665b;
+  --line: #d3dccf;
+  --brand: #1c6446;
+  --on-brand: #ffffff;
+  --felt: #1c6446;
+  --good: #1c6446;
+  --bad: #b3261e;
+  --chip: #f0b93a;
+}
+
+.dark {
+  --paper: #0e1511;
+  --surface: #17211b;
+  --ink: #e8efe9;
+  --muted: #9db0a3;
+  --line: #2b3a31;
+  --brand: #6cc79c;
+  --on-brand: #0b1a12;
+  --felt: #174a35;
+  --good: #6cc79c;
+  --bad: #ff8f84;
+  --chip: #f0b93a;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-felt: var(--felt);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+  --color-chip: var(--chip);
+  --font-sans: var(--font-geist);
+  --font-display: var(--font-zilla);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  /* The display font defaults to old-style numerals */
+  .font-display {
+    font-variant-numeric: lining-nums;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--chip);
+    outline-offset: 2px;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1rem);
+  }
+
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  select,
+  textarea,
+  button {
+    min-height: 44px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@keyframes deal {
+  from {
+    opacity: 0;
+    transform: translate(24px, -32px) rotate(6deg);
+  }
+}
+
+.deal {
+  animation: deal 220ms ease-out backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deal {
+    animation: none;
+  }
 }

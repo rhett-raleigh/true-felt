@@ -1,0 +1,86 @@
+[
+  {
+    "id": "goal",
+    "title": "The goal",
+    "body": [
+      "Beat the dealer. You do that by finishing closer to 21 than they do, or by staying in while they go over.",
+      "Going over 21 is a bust, and you lose right away, even if the dealer busts later. That order is where the house gets its edge."
+    ],
+    "example": { "player": ["K", "9"], "dealer": ["10", "8"], "caption": "Your 19 beats the dealer's 18." }
+  },
+  {
+    "id": "values",
+    "title": "What cards are worth",
+    "body": [
+      "Cards 2 through 10 are worth their number. Jacks, Queens and Kings are worth 10. Suits don't matter.",
+      "An Ace is worth 11, or 1 if 11 would put you over 21."
+    ],
+    "example": { "player": ["Q", "7"], "dealer": [], "caption": "10 + 7 = 17." }
+  },
+  {
+    "id": "soft",
+    "title": "Hard and soft hands",
+    "body": [
+      "A hand is soft when it has an Ace counted as 11. If the next card would bust you, that Ace drops to 1, so one more card can never bust a soft hand.",
+      "Any other hand is hard. Soft 17 and hard 17 are the same total, but you play them very differently."
+    ],
+    "example": { "player": ["A", "6"], "dealer": [], "caption": "Soft 17. Draw a 10 and it becomes hard 17, not 27." }
+  },
+  {
+    "id": "round",
+    "title": "How a round goes",
+    "body": [
+      "You bet, then you and the dealer each get two cards. One of the dealer's cards is face up. That up card is the main clue you have.",
+      "If the dealer shows a 10 or an Ace, they check for blackjack first. If they have it, the round ends there.",
+      "Otherwise you play your hand, then the dealer turns over the hidden card and plays theirs."
+    ],
+    "example": { "player": ["10", "6"], "dealer": ["9", "?"], "caption": "You act knowing only the dealer's 9." }
+  },
+  {
+    "id": "moves",
+    "title": "Your moves",
+    "body": [
+      "Hit: take a card. Stand: keep what you have.",
+      "Double: double your bet and take exactly one more card. Only on your first two cards.",
+      "Split: turn a pair into two hands, each with its own bet. You can have up to four hands. Split Aces get one card each.",
+      "Surrender: give up half your bet and end the round. Only as your very first move."
+    ],
+    "example": { "player": ["8", "8"], "dealer": ["6", "?"], "caption": "A pair. Split it into two hands starting from 8." }
+  },
+  {
+    "id": "dealer",
+    "title": "What the dealer does",
+    "body": [
+      "The dealer makes no choices. They hit until they have 17 or more, then stop. At this table they stand on soft 17 too. Some casinos hit it, which is slightly worse for you.",
+      "Showing a 2 through 6, the dealer often has to draw to a weak hand, and busts about 35 to 42% of the time. Showing 7 or higher, they bust far less."
+    ],
+    "example": { "player": [], "dealer": ["6", "10", "9"], "caption": "The dealer must hit 16, and busts with 25." }
+  },
+  {
+    "id": "payouts",
+    "title": "What you win",
+    "body": [
+      "A normal win pays 1 to 1: bet 100, win 100. A tie is a push, and you get your bet back.",
+      "Blackjack is an Ace and a 10-value card as your first two cards. It pays 3 to 2: bet 100, win 150. It beats every other 21. An Ace and a 10 after a split is just 21.",
+      "In a casino, look for tables marked 3 to 2. A table that pays 6 to 5 costs you much more over time."
+    ],
+    "example": { "player": ["A", "K"], "dealer": ["9", "10"], "caption": "Blackjack. A 100 bet wins 150." }
+  },
+  {
+    "id": "insurance",
+    "title": "Skip insurance",
+    "body": [
+      "When the dealer shows an Ace, casinos offer insurance: a side bet that the dealer has blackjack. It pays 2 to 1, but it comes in less than a third of the time, so it loses money.",
+      "The book says never take it, so this table doesn't offer it."
+    ]
+  },
+  {
+    "id": "book",
+    "title": "Playing by the book",
+    "body": [
+      "For every hand and every dealer up card, one move is best on average. Together those moves are called basic strategy, or the book.",
+      "The book doesn't win every hand, or even make you the favorite. It cuts the house edge to about half a percent at a table like this one. Judge yourself on the move, not on how the cards fell.",
+      "Three habits cover a lot of it: stand on hard 13 to 16 when the dealer shows 2 through 6, always split Aces and 8s, and never split 10s or 5s."
+    ]
+  }
+]
