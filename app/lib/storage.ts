@@ -1,16 +1,16 @@
-import type { StoredData, GameStats } from "@/app/types/game";
+import { useSyncExternalStore } from "react";
+import type { StoredData } from "@/app/types/game";
 
 const STORAGE_KEY = "blackjack-app-data";
-const DEFAULT_BALANCE = 10000;
-const DAILY_BONUS_AMOUNT = 1000;
-const DAILY_BONUS_COOLDOWN = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
+const DAILY_BONUS_COOLDOWN = 24 * 60 * 60 * 1000;
 
-// Default data structure
-const defaultData: StoredData = {
-  currency: {
-    balance: DEFAULT_BALANCE,
-    lastDailyBonus: null,
-  },
+export const MIN_BET = 10;
+export const MAX_BET = 5000;
+export const DAILY_BONUS_AMOUNT = 1000;
+export const REFILL_AMOUNT = 1000;
+
+const DEFAULT_DATA: StoredData = {
+  currency: { balance: 10000, lastDailyBonus: null },
   stats: {
     gamesPlayed: 0,
     wins: 0,
@@ -20,155 +20,102 @@ const defaultData: StoredData = {
     strategyFollowed: 0,
     strategyDeviated: 0,
   },
-  settings: {
-    hintsEnabled: true,
-    soundEnabled: false,
-  },
+  practice: { answered: 0, correct: 0, bestStreak: 0 },
+  settings: { hintsEnabled: true },
 };
 
-// Load data from localStorage
-export function loadStoredData(): StoredData {
-  if (typeof window === "undefined") {
-    return defaultData;
-  }
+let cached: StoredData | null = null;
+const listeners = new Set<() => void>();
 
+function load(): StoredData {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (!stored) {
-      return defaultData;
-    }
-
-    const parsed = JSON.parse(stored);
-    // Merge with defaults to handle missing fields
-    // Ensure null/undefined values are replaced with defaults
+    const stored: Partial<StoredData> = JSON.parse(
+      localStorage.getItem(STORAGE_KEY) ?? "{}"
+    );
+    // Merge with defaults so data saved by older versions still loads
     return {
-      currency: {
-        balance: parsed.currency?.balance ?? defaultData.currency.balance,
-        lastDailyBonus:
-          parsed.currency?.lastDailyBonus ??
-          defaultData.currency.lastDailyBonus,
-      },
-      stats: {
-        gamesPlayed: parsed.stats?.gamesPlayed ?? defaultData.stats.gamesPlayed,
-        wins: parsed.stats?.wins ?? defaultData.stats.wins,
-        losses: parsed.stats?.losses ?? defaultData.stats.losses,
-        pushes: parsed.stats?.pushes ?? defaultData.stats.pushes,
-        blackjacks: parsed.stats?.blackjacks ?? defaultData.stats.blackjacks,
-        strategyFollowed:
-          parsed.stats?.strategyFollowed ?? defaultData.stats.strategyFollowed,
-        strategyDeviated:
-          parsed.stats?.strategyDeviated ?? defaultData.stats.strategyDeviated,
-      },
-      settings: {
-        hintsEnabled:
-          parsed.settings?.hintsEnabled ?? defaultData.settings.hintsEnabled,
-        soundEnabled:
-          parsed.settings?.soundEnabled ?? defaultData.settings.soundEnabled,
-      },
+      currency: { ...DEFAULT_DATA.currency, ...stored.currency },
+      stats: { ...DEFAULT_DATA.stats, ...stored.stats },
+      practice: { ...DEFAULT_DATA.practice, ...stored.practice },
+      settings: { ...DEFAULT_DATA.settings, ...stored.settings },
     };
   } catch (error) {
     console.error("Error loading stored data:", error);
-    return defaultData;
+    return DEFAULT_DATA;
   }
 }
 
-// Save data to localStorage
-export function saveStoredData(data: StoredData): void {
-  if (typeof window === "undefined") {
-    return;
-  }
+export function getStoredData(): StoredData {
+  cached ??= load();
+  return cached;
+}
 
+export function updateStoredData(
+  update: (data: StoredData) => StoredData
+): void {
+  cached = update(getStoredData());
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cached));
   } catch (error) {
     console.error("Error saving stored data:", error);
   }
+  listeners.forEach((listener) => listener());
 }
 
-// Check if daily bonus is available
+function subscribe(listener: () => void): () => void {
+  const onStorage = (event: StorageEvent): void => {
+    // Another tab changed the data
+    if (event.key === STORAGE_KEY || event.key === null) {
+      cached = null;
+      listener();
+    }
+  };
+  listeners.add(listener);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+// Saved data, or null during server rendering and hydration
+export function useStoredData(): StoredData | null {
+  return useSyncExternalStore(subscribe, getStoredData, () => null);
+}
+
 export function isDailyBonusAvailable(): boolean {
-  const data = loadStoredData();
-  const { lastDailyBonus } = data.currency;
-
-  if (lastDailyBonus === null) {
-    return true;
-  }
-
-  const now = Date.now();
-  const timeSinceLastBonus = now - lastDailyBonus;
-
-  return timeSinceLastBonus >= DAILY_BONUS_COOLDOWN;
+  const { lastDailyBonus } = getStoredData().currency;
+  return (
+    lastDailyBonus === null ||
+    Date.now() - lastDailyBonus >= DAILY_BONUS_COOLDOWN
+  );
 }
 
-// Get time until next daily bonus (in milliseconds)
-export function getTimeUntilNextBonus(): number {
-  const data = loadStoredData();
-  const { lastDailyBonus } = data.currency;
-
-  if (lastDailyBonus === null) {
-    return 0;
-  }
-
-  const now = Date.now();
-  const timeSinceLastBonus = now - lastDailyBonus;
-  const timeUntilNext = DAILY_BONUS_COOLDOWN - timeSinceLastBonus;
-
-  return Math.max(0, timeUntilNext);
+export function useDailyBonusAvailable(): boolean {
+  return useSyncExternalStore(subscribe, isDailyBonusAvailable, () => false);
 }
 
-// Claim daily bonus
-export function claimDailyBonus(): boolean {
-  if (!isDailyBonusAvailable()) {
-    return false;
-  }
-
-  const data = loadStoredData();
-  data.currency.balance += DAILY_BONUS_AMOUNT;
-  data.currency.lastDailyBonus = Date.now();
-  saveStoredData(data);
-
-  return true;
+export function addChips(amount: number): void {
+  updateStoredData((data) => ({
+    ...data,
+    currency: { ...data.currency, balance: data.currency.balance + amount },
+  }));
 }
 
-// Update balance
-export function updateBalance(amount: number): number {
-  const data = loadStoredData();
-  // Ensure balance is never null/undefined - use default if needed
-  const currentBalance = data.currency.balance ?? DEFAULT_BALANCE;
-  data.currency.balance = Math.max(0, currentBalance + amount);
-  saveStoredData(data);
-  return data.currency.balance;
+export function claimDailyBonus(): void {
+  if (!isDailyBonusAvailable()) return;
+  updateStoredData((data) => ({
+    ...data,
+    currency: {
+      balance: data.currency.balance + DAILY_BONUS_AMOUNT,
+      lastDailyBonus: Date.now(),
+    },
+  }));
 }
 
-// Get current balance
-export function getBalance(): number {
-  const data = loadStoredData();
-  // Ensure balance is never null/undefined - use default if needed
-  return data.currency.balance ?? DEFAULT_BALANCE;
-}
-
-// Update game statistics
-export function updateStats(updates: Partial<GameStats>): void {
-  const data = loadStoredData();
-  data.stats = { ...data.stats, ...updates };
-  saveStoredData(data);
-}
-
-// Get game statistics
-export function getStats(): GameStats {
-  const data = loadStoredData();
-  return data.stats;
-}
-
-// Update settings
-export function updateSettings(updates: Partial<StoredData["settings"]>): void {
-  const data = loadStoredData();
-  data.settings = { ...data.settings, ...updates };
-  saveStoredData(data);
-}
-
-// Get settings
-export function getSettings(): StoredData["settings"] {
-  const data = loadStoredData();
-  return data.settings;
+export function setHintsEnabled(hintsEnabled: boolean): void {
+  updateStoredData((data) => ({
+    ...data,
+    settings: { ...data.settings, hintsEnabled },
+  }));
 }
